@@ -1,0 +1,9 @@
+<RCC>
+    <qresource prefix="/images">
+        <file>public/images/rocket.jpg</file>
+        <file>public/images/loginLogo.png</file>
+        <file>public/images/gundam.png</file>
+        <file>public/images/failure.png</file>
+        <file>public/images/failure.svg</file>
+    </qresource>
+</RCC>

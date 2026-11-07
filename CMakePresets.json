@@ -2,7 +2,7 @@
   "version": 4,
   "cmakeMinimumRequired": {
     "major": 3,
-    "minor": 21,
+    "minor": 28,
     "patch": 0
   },
   "configurePresets": [
@@ -12,62 +12,38 @@
       "generator": "Ninja",
       "binaryDir": "${sourceDir}/build/${presetName}",
       "installDir": "${sourceDir}/build/${presetName}/Install",
+      "description": "Configured from the Nix dev shell. Compilers and Qt come from PATH and CMAKE_PREFIX_PATH.",
       "cacheVariables": {
-        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON",
-        "CMAKE_PREFIX_PATH": {
-          "type": "STRING",
-          "value": "$env{QT_PREFIX_PATH}"
-        }
+        "CMAKE_EXPORT_COMPILE_COMMANDS": "ON"
       }
     },
     {
-      "name": "gcc",
+      "name": "debug",
       "inherits": "base",
-      "displayName": "GCC Build",
-      "description": "Build using GCC compiler",
+      "displayName": "Debug",
+      "description": "Debug build with the Nix toolchain",
       "cacheVariables": {
-        "CMAKE_C_COMPILER": "gcc",
-        "CMAKE_CXX_COMPILER": "g++",
+        "CMAKE_BUILD_TYPE": "Debug"
+      }
+    },
+    {
+      "name": "release",
+      "inherits": "base",
+      "displayName": "Release",
+      "description": "Release build with the Nix toolchain",
+      "cacheVariables": {
         "CMAKE_BUILD_TYPE": "Release"
-      }
-    },
-    {
-      "name": "clang",
-      "inherits": "base",
-      "displayName": "Clang Build",
-      "description": "Build using Clang compiler",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "/opt/homebrew/opt/llvm/bin/clang",
-        "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++",
-        "CMAKE_BUILD_TYPE": "Release"
-      }
-    },
-    {
-      "name": "clang-debug",
-      "inherits": "base",
-      "displayName": "Clang Debug Build",
-      "description": "Build using Clang compiler without optimization",
-      "cacheVariables": {
-        "CMAKE_C_COMPILER": "/opt/homebrew/opt/llvm/bin/clang",
-        "CMAKE_CXX_COMPILER": "/opt/homebrew/opt/llvm/bin/clang++",
-        "CMAKE_BUILD_TYPE": "Debug",
-        "CMAKE_C_FLAGS": "-O0 -g",
-        "CMAKE_CXX_FLAGS": "-O0 -g"
       }
     }
   ],
   "buildPresets": [
     {
-      "name": "gcc",
-      "configurePreset": "gcc"
+      "name": "debug",
+      "configurePreset": "debug"
     },
     {
-      "name": "clang",
-      "configurePreset": "clang"
-    },
-    {
-      "name": "clang-debug",
-      "configurePreset": "clang-debug"
+      "name": "release",
+      "configurePreset": "release"
     }
   ]
 }

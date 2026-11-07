@@ -82,3 +82,8 @@ CMakeLists.txt.user*
 /build*/
 .qtcreator/
 .zed/
+
+# Nix
+result
+result-*
+.direnv/

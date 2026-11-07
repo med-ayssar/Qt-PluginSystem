@@ -1,0 +1,198 @@
+#!/bin/bash
+
+# systems — CMake wrapper. Dependencies come from the Nix dev shell.
+# Usage: ./systems [command] [preset]
+
+# Re-enter this script inside the flake dev shell so Qt, CMake, Ninja,
+# and Clang are the ones pinned by flake.nix.
+if [[ -z "${IN_NIX_SHELL:-}" ]]; then
+    exec nix develop --command "$0" "$@"
+fi
+
+DEFAULT_TARGET="debug"
+
+CLEAN_AND_CONFIGURE() {
+    local PRESET="${1:-$DEFAULT_TARGET}"
+    echo "Cleaning build directory..."
+    mkdir -p build/$PRESET
+    rm -rf build/$PRESET
+    echo "Configuring with preset: $PRESET"
+    cmake --preset "$PRESET"
+    local status=$?
+    if [ $status -ne 0 ]; then
+        echo "Error: cmake configure failed"
+        return $status
+    fi
+    echo "Configure complete: $PRESET"
+}
+
+# Build
+BUILD_CMD() {
+    local PRESET="${1:-$DEFAULT_TARGET}"
+    echo "Building with preset: $PRESET"
+    if [[ ! -d build/$PRESET  ]]; then
+        cmake --preset $PRESET
+    fi
+    cmake --build --preset $PRESET
+    local status=$?
+    if [ $status -ne 0 ]; then
+        echo "Error: cmake build failed"
+        return $status
+    fi
+    echo "Build complete: $PRESET"
+}
+
+# Install
+INSTALL_CMD() {
+    local PRESET="${1:-$DEFAULT_TARGET}"
+    echo "Installing with preset: $PRESET"
+    cmake --install build/"$PRESET"
+    local status=$?
+    if [ $status -ne 0 ]; then
+        echo "Error: cmake install failed"
+        return $status
+    fi
+    echo "Install complete: $PRESET"
+}
+
+# List presets
+LIST_PRESETS() {
+    if [ -f CMakePresets.json ]; then
+        echo "Available presets:"
+        cmake --list-presets 2>/dev/null | grep -o '"[^"]*"' | sed 's/"//g'
+    else
+        echo "Error: CMakePresets.json not found"
+        return 1
+    fi
+}
+
+EXE_APP() {
+    local PRESET="${1:-$DEFAULT_TARGET}"
+    local searchPath="build/${PRESET}/Install"
+
+    local exe=$(find $searchPath -name "pluginSystems")
+    local status=$?
+    if [[ -z $exe ]]; then
+        echo "Error: Could not find exectuable pluginSystems"
+        exit 1
+    fi
+    "$exe"
+}
+
+# Show help
+HELP_MSG() {
+    echo ""
+    echo "Usage: ./systems [command] [preset]"
+    echo ""
+    echo "Commands:"
+    echo "  configure [preset]      Configure cmake (default: debug)"
+    echo "  --fresh [preset]        Clean and configure (default: debug)"
+    echo "  --clean [preset]        Clean build directory (default: debug)"
+    echo "  --list [preset]         List all presets"
+    echo "  build [preset]          Build the project (default: debug)"
+    echo "  install [preset]        Build and install (default: debug)"
+    echo "  run [preset]            run the app (default: debug)"
+    echo ""
+    echo "Available presets:"
+    cmake --list-presets 2>/dev/null | grep -o '"[^"]*"' | sed 's/"//g'
+    echo ""
+}
+
+# Parse arguments
+COMMAND=""
+PRESET=""
+
+if [ -n "${1}" ]; then
+    case "${1}" in
+        --fresh)
+            COMMAND="--fresh"
+            PRESET="${2:-$DEFAULT_TARGET}"
+            ;;
+        --clean|-c)
+            COMMAND="--clean"
+            PRESET="${2:-$DEFAULT_TARGET}"
+            ;;
+        --list|-l)
+            COMMAND="--list"
+            PRESET="${2:-}"
+            ;;
+        configure)
+            COMMAND="configure"
+            PRESET="${2:-$DEFAULT_TARGET}"
+            ;;
+        build)
+            COMMAND="build"
+            PRESET="${2:-$DEFAULT_TARGET}"
+            ;;
+        install)
+            COMMAND="install"
+            PRESET="${2:-$DEFAULT_TARGET}"
+            ;;
+        run)
+            COMMAND="run"
+            PRESET="${2:-$DEFAULT_TARGET}"
+            ;;
+        all)
+            # All: configure, build, install
+            echo "Running all operations:"
+            echo "1. Configure..."
+            CLEAN_AND_CONFIGURE "${2:-$DEFAULT_TARGET}"
+            echo ""
+            echo "2. Build..."
+            BUILD_CMD "${2:-$DEFAULT_TARGET}"
+            echo ""
+            echo "3. Install..."
+            INSTALL_CMD "${2:-$DEFAULT_TARGET}"
+            echo ""
+            echo "All operations complete"
+            exit $?
+            ;;
+        help|--help|-h|-?)
+            HELP_MSG
+            ;;
+        *)
+            help
+            echo "Unknown command: $1"
+            echo "Run './systems --help' for usage information."
+            exit 1
+            ;;
+    esac
+fi
+
+# Run the appropriate command
+if [ -z "${COMMAND}" ]; then
+    # Default: configure
+    CLEAN_AND_CONFIGURE "${PRESET:-$DEFAULT_TARGET}"
+else
+    case "${COMMAND}" in
+        --fresh|--clean|-f|-c)
+            case "${COMMAND}" in
+                --fresh|-f)
+                    CLEAN_AND_CONFIGURE "${PRESET:-$DEFAULT_TARGET}"
+                    ;;
+                --clean|-c)
+                    echo "Cleaning build directory..."
+                    rm -rf "build/${PRESET:-$DEFAULT_TARGET}"
+                    echo "Build directory cleaned (preset: ${PRESET:-$DEFAULT_TARGET})"
+                    ;;
+            esac
+            ;;
+        --list|-l)
+            LIST_PRESETS
+            ;;
+        configure)
+            CLEAN_AND_CONFIGURE "${PRESET:-$DEFAULT_TARGET}"
+            ;;
+        build)
+            BUILD_CMD "${PRESET:-$DEFAULT_TARGET}"
+            ;;
+        install)
+            echo "Build first:"
+            BUILD_CMD "${PRESET:-$DEFAULT_TARGET}"
+            echo ""
+            INSTALL_CMD "${PRESET:-$DEFAULT_TARGET}"
+            ;;
+        run)
+            EXE_APP "${PRESET:-$DEFAULT_TARGET}"
+    esac
+fi
